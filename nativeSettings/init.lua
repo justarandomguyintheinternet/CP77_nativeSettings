@@ -19,7 +19,7 @@ local nativeSettings = {
     lastNativeSettingsCategoryIndex = 0,
     lastSettingsCategoryIndex = 0,
     fromInit = false,
-    version = 1.96,
+    version = 1.97,
     Cron = require("Cron")
 }
 
@@ -75,14 +75,21 @@ registerForEvent("onInit", function()
         this:ShowActionsList()
     end)
 
-    Observe("gameuiMenuItemListGameController", "AddMenuItem", function (this, _, spawnEvent) -- Add "Mods" menu button
-        if spawnEvent.value == "OnSwitchToSettings" then
+    Override("gameuiMenuItemListGameController", "AddMenuItem", function (this, label, spawnEvent, wrapped) -- Add "Mods" menu button
+        if spawnEvent.value == "OnSwitchToModioMenu" then
+            label = "MOD.IO"
+            wrapped(label, spawnEvent)
+
             local data = PauseMenuListItemData.new()
             data.label = "Mods"
             data.eventName = "OnSwitchToSettings"
             data.action = PauseMenuAction.OpenSubMenu
             this.menuListController:PushData(data)
+
+            return
         end
+
+        wrapped(label, spawnEvent)
     end)
 
     Observe("PauseMenuGameController", "OnMenuItemActivated", function (_, _, target) -- Check if activated button is the custom mods button
@@ -95,10 +102,10 @@ registerForEvent("onInit", function()
 
     Observe("SettingsMainGameController", "RequestClose", function (this) -- Handle mod settings close
         if not nativeSettings.fromMods then
-            nativeSettings.lastSettingsCategoryIndex = this.selectorCtrl:GetToggledIndex()
+            nativeSettings.lastSettingsCategoryIndex = this.groupsSelectorCtrl:GetToggledIndex()
             return
         end
-        nativeSettings.lastNativeSettingsCategoryIndex = this.selectorCtrl:GetToggledIndex()
+        nativeSettings.lastNativeSettingsCategoryIndex = this.groupsSelectorCtrl:GetToggledIndex()
 		nativeSettings.callCurrentTabClosedCallback()
 		nativeSettings.currentTabPath = nil
         nativeSettings.fromMods = false
@@ -115,7 +122,7 @@ registerForEvent("onInit", function()
                 idx = nativeSettings.lastNativeSettingsCategoryIndex
                 nativeSettings.fromInit = false
             end
-            this.selectorCtrl:Clear()
+            this.groupsSelectorCtrl:Clear()
             for _, curCategoty in pairs(this.data) do
                 if not curCategoty.isEmpty then
                     local newData = ListItemData.new()
@@ -125,29 +132,29 @@ registerForEvent("onInit", function()
                     end
 
                     if nativeSettings.tabSizeCache == nil then
-                        this.selectorCtrl:PushData(newData)
+                        this.groupsSelectorCtrl:PushData(newData)
                     elseif nativeSettings.getIndex(nativeSettings.tabSizeCache[nativeSettings.currentPage], newData.label) ~= nil then
-                        this.selectorCtrl:PushData(newData)
+                        this.groupsSelectorCtrl:PushData(newData)
                     end
                 end
             end
-            this.selectorCtrl:Refresh()
+            this.groupsSelectorCtrl:Refresh()
 
             if nativeSettings.switchPage then
                 nativeSettings.switchPage = false
                 if idx >= 0 and idx < #this.data and nativeSettings.switchPreviousPage then
-                    this.selectorCtrl:SetToggledIndex(idx)
+                    this.groupsSelectorCtrl:SetToggledIndex(idx)
                 else
-                    this.selectorCtrl:SetToggledIndex(0)
+                    this.groupsSelectorCtrl:SetToggledIndex(0)
                 end
                 if nativeSettings.switchPreviousPage then
                     nativeSettings.switchPreviousPage = false
                 end
             else
                 if idx >= 0 and idx < #this.data then
-                    this.selectorCtrl:SetToggledIndex(idx)
+                    this.groupsSelectorCtrl:SetToggledIndex(idx)
                 else
-                    this.selectorCtrl:SetToggledIndex(0)
+                    this.groupsSelectorCtrl:SetToggledIndex(0)
                 end
             end
         else
@@ -238,12 +245,12 @@ registerForEvent("onInit", function()
     end)
 
     Override("SettingsMainGameController", "OnButtonRelease", function (this, event, wrapped) -- Enable page scrolling via next / previous tab buttons
-        local currentToggledIndex = this.selectorCtrl:GetToggledIndex()
+        local currentToggledIndex = this.groupsSelectorCtrl:GetToggledIndex()
         if event:IsAction("prior_menu") and currentToggledIndex < 1 then
             nativeSettings.switchToPreviousPage(this, true)
-        elseif event:IsAction("next_menu") and currentToggledIndex >= this.selectorCtrl:Size() - 1 then
+        elseif event:IsAction("next_menu") and currentToggledIndex >= this.groupsSelectorCtrl:Size() - 1 then
             nativeSettings.switchToNextPage(this, true)
-            this.selectorCtrl:SetToggledIndex(-1) -- Avoid skipping the first tab
+            this.groupsSelectorCtrl:SetToggledIndex(-1) -- Avoid skipping the first tab
         end
         wrapped(event)
     end)
@@ -302,7 +309,7 @@ registerForEvent("onInit", function()
             this.descriptionText:SetVisible(false)
 
             if idx < 0 then
-                idx = this.selectorCtrl:GetToggledIndex()
+                idx = this.groupsSelectorCtrl:GetToggledIndex()
             end
 
             local settingsCategory = this.data[idx + 1]
@@ -337,7 +344,7 @@ registerForEvent("onInit", function()
                 nativeSettings.restoreScrollPos()
             end)
 
-            this.selectorCtrl:SetSelectedIndex(idx)
+            this.groupsSelectorCtrl:SetSelectedIndex(idx)
         else
             wrapped(idx)
         end
@@ -542,7 +549,7 @@ registerForEvent("onInit", function()
             audioEvent.soundName = "ui_menu_onpress"
             Game.GetPlayer():QueueEvent(audioEvent)
 
-            local tabIndex = this.selectorCtrl:GetToggledIndex() + 1
+            local tabIndex = this.groupsSelectorCtrl:GetToggledIndex() + 1
             for i = 1, nativeSettings.currentPage - 1 do
                 tabIndex = tabIndex + #nativeSettings.tabSizeCache[i]
             end
